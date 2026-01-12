@@ -1,0 +1,2120 @@
+
+
+
+ARM Macro Assembler    Page 1 ASSEMBLY LAB12
+
+
+    1 00000000                 TTL              ASSEMBLY LAB12
+    2 00000000         ;*******************************************************
+                       *********
+    3 00000000         ; Exercise 12 Game
+    4 00000000         ; Name: Kiefer Wong
+    5 00000000         ; Date: 11/30/25
+    6 00000000         ; Class: Assembly and Embedded Programming
+    7 00000000         ; Section: Thursday, 11am
+    8 00000000         ;-------------------------------------------------------
+                       --------
+    9 00000000         ;Keil Template for KL05
+   10 00000000         ;R. W. Melton
+   11 00000000         ;September 13, 2020
+   12 00000000         ;Assembler directives
+   13 00000000                 THUMB
+   15 00000000         ;*******************************************************
+                       *********
+   16 00000000         ; Include files
+   17 00000000                 GET              MKL05Z4.s
+   19 00000000         ;*******************************************************
+                       *********
+   20 00000000         ;EQUates
+   21 00000000 00000000 
+                       IN_PTR  EQU              0
+   22 00000000 00000004 
+                       OUT_PTR EQU              4
+   23 00000000 00000008 
+                       BUF_STRT
+                               EQU              8
+   24 00000000 0000000C 
+                       BUF_PAST
+                               EQU              12
+   25 00000000 00000010 
+                       BUF_SIZE
+                               EQU              16
+   26 00000000 00000011 
+                       NUM_ENQD
+                               EQU              17
+   27 00000000 00000004 
+                       Q_BUF_SZ
+                               EQU              4
+   28 00000000 00000012 
+                       Q_REC_SZ
+                               EQU              18
+   29 00000000 0000004F 
+                       MAX_STRING
+                               EQU              79
+   30 00000000 0000000D 
+                       CR      EQU              0x0D
+   31 00000000 0000000A 
+                       LF      EQU              0x0A
+   32 00000000 00000000 
+                       NULL    EQU              0x00
+   33 00000000 00000008 
+                       BS      EQU              0x08
+   34 00000000 0000007F 
+                       DEL     EQU              0x7F
+   35 00000000 00000050 
+                       TX_Q_BUF_SZ
+
+
+
+ARM Macro Assembler    Page 2 ASSEMBLY LAB12
+
+
+                               EQU              80
+   36 00000000 00000050 
+                       RX_Q_BUF_SZ
+                               EQU              80
+   37 00000000         
+   38 00000000 00001000 
+                       NVIC_ICER_UART0_MASK
+                               EQU              UART0_IRQ_MASK
+   39 00000000 00001000 
+                       NVIC_ICPR_UART0_MASK
+                               EQU              UART0_IRQ_MASK
+   40 00000000 00000003 
+                       UART0_IRQ_PRIORITY
+                               EQU              3
+   41 00000000 000000C0 
+                       NVIC_IPR_UART0_MASK
+                               EQU              (3 << UART0_PRI_POS)
+   42 00000000 000000C0 
+                       NVIC_IPR_UART0_PRI_3
+                               EQU              (UART0_IRQ_PRIORITY << UART0_PR
+I_POS)
+   43 00000000 00001000 
+                       NVIC_ISER_UART0_MASK
+                               EQU              UART0_IRQ_MASK
+   44 00000000         
+   45 00000000 00400000 
+                       NVIC_ICER_PIT_MASK
+                               EQU              PIT_IRQ_MASK
+   46 00000000 00400000 
+                       NVIC_ICPR_PIT_MASK
+                               EQU              PIT_IRQ_MASK
+   47 00000000 00400000 
+                       NVIC_ISER_PIT_MASK
+                               EQU              PIT_IRQ_MASK
+   48 00000000 00000000 
+                       PIT_IRQ_PRIORITY
+                               EQU              0
+   49 00000000 00C00000 
+                       NVIC_IPR_PIT_MASK
+                               EQU              (3 << PIT_PRI_POS)
+   50 00000000 00000000 
+                       NVIC_IPR_PIT_PRI_0
+                               EQU              (PIT_IRQ_PRIORITY << PIT_PRI_PO
+S)
+   51 00000000         
+   52 00000000         ; Port B
+   54 00000000 01000200 
+                       PORT_PCR_SET_PTB2_UART0_RX
+                               EQU              (PORT_PCR_ISF_MASK :OR:       
+                           PORT_PCR_MUX_SELECT_2_MASK)
+   56 00000000 01000200 
+                       PORT_PCR_SET_PTB1_UART0_TX
+                               EQU              (PORT_PCR_ISF_MASK :OR:       
+                           PORT_PCR_MUX_SELECT_2_MASK)
+   57 00000000         
+   58 00000000         ;-------------------------------------------------------
+                       --------
+   59 00000000         ;SIM_SCGC4
+   60 00000000         ;1->10:UART0 clock gate control (enabled)
+
+
+
+ARM Macro Assembler    Page 3 ASSEMBLY LAB12
+
+
+   61 00000000         ;Use provided SIM_SCGC4_UART0_MASK
+   62 00000000         ;-------------------------------------------------------
+                       --------
+   63 00000000         ;SIM_SCGC5
+   64 00000000         ;1->09:Port A clock gate control (enabled)
+   65 00000000         ;Use provided SIM_SCGC5_PORTA_MASK
+   66 00000000         ;-------------------------------------------------------
+                       --------
+   67 00000000         ;SIM_SOPT2
+   68 00000000         ;01=27-26:UART0SRC=UART0 clock source select (MCGFLLCLK)
+                       
+   70 00000000 04000000 
+                       SIM_SOPT2_UART0SRC_MCGFLLCLK
+                               EQU              (1 << SIM_SOPT2_UART0SRC_SHIFT)
+   71 00000000         ;SIM_SOPT5
+   72 00000000         ; 0-> 16:UART0 open drain enable (disabled)
+   73 00000000         ; 0-> 02:UART0 receive data select (UART0_RX)
+   74 00000000         ;00->01-00:UART0 transmit data select source (UART0_TX)
+   78 00000000 00010005 
+                       SIM_SOPT5_UART0_EXTERN_MASK_CLEAR
+                               EQU              (SIM_SOPT5_UART0ODE_MASK :OR:  
+                                SIM_SOPT5_UART0RXSRC_MASK :OR:               
+                   SIM_SOPT5_UART0TXSRC_MASK)
+   79 00000000         
+   80 00000000         ;-------------------------------------------------------
+                       --------
+   81 00000000         ;UART0_BDH
+   82 00000000         ; 0-> 7:LIN break detect IE (disabled)
+   83 00000000         ; 0-> 6:RxD input active edge IE (disabled)
+   84 00000000         ; 0-> 5:Stop bit number select (1)
+   85 00000000         ;00001->4-0:SBR[12:0] (UART0CLK / [9600 * (OSR + 1)])
+   86 00000000         ;UART0CLK is MCGPLLCLK/2
+   87 00000000         ;MCGPLLCLK is 96 MHz
+   88 00000000         ;MCGPLLCLK/2 is 48 MHz
+   89 00000000         ;SBR = 48 MHz / (9600 * 16) = 312.5 --> 312 = 0x138
+   90 00000000 00000001 
+                       UART0_BDH_9600
+                               EQU              0x01
+   91 00000000         ;UART0_BDL
+   92 00000000         ;26->7-0:SBR[7:0] (UART0CLK / [9600 * (OSR + 1)])
+   93 00000000         ;UART0CLK is MCGPLLCLK/2
+   94 00000000         ;MCGPLLCLK is 96 MHz
+   95 00000000         ;MCGPLLCLK/2 is 48 MHz
+   96 00000000         ;SBR = 48 MHz / (9600 * 16) = 312.5 --> 312 = 0x138
+   97 00000000 00000038 
+                       UART0_BDL_9600
+                               EQU              0x38
+   98 00000000         ;-------------------------------------------------------
+                       --------
+   99 00000000         ;UART0_C1
+  100 00000000         ;0-->7:LOOPS=loops select (normal)
+  101 00000000         ;0-->6:DOZEEN=doze enable (disabled)
+  102 00000000         ;0-->5:RSRC=receiver source select (internal--no effect 
+                       LOOPS=0)
+  103 00000000         ;0-->4:M=9- or 8-bit mode select
+  104 00000000         ; (1 start, 8 data [lsb first], 1 stop)
+  105 00000000         ;0-->3:WAKE=receiver wakeup method select (idle)
+  106 00000000         ;0-->2:IDLE=idle line type select (idle begins after sta
+                       rt bit)
+
+
+
+ARM Macro Assembler    Page 4 ASSEMBLY LAB12
+
+
+  107 00000000         ;0-->1:PE=parity enable (disabled)
+  108 00000000         ;0-->0:PT=parity type (even parity--no effect PE=0)
+  109 00000000 00000000 
+                       UART0_C1_8N1
+                               EQU              0x00
+  110 00000000         ;-------------------------------------------------------
+                       --------
+  111 00000000         ;UART0_C2
+  112 00000000         ;0-->7:TIE=transmit IE for TDRE (disabled)
+  113 00000000         ;0-->6:TCIE=transmission complete IE for TC (disabled)
+  114 00000000         ;0-->5:RIE=receiver IE for RDRF (disabled)
+  115 00000000         ;0-->4:ILIE=idle line IE for IDLE (disabled)
+  116 00000000         ;1-->3:TE=transmitter enable (enabled)
+  117 00000000         ;1-->2:RE=receiver enable (enabled)
+  118 00000000         ;0-->1:RWU=receiver wakeup control (normal)
+  119 00000000         ;0-->0:SBK=send break (disabled, normal)
+  120 00000000 0000000C 
+                       UART0_C2_T_R
+                               EQU              (UART0_C2_TE_MASK :OR: UART0_C2
+_RE_MASK)
+  121 00000000 0000002C 
+                       UART0_C2_T_RI
+                               EQU              (UART0_C2_RIE_MASK :OR: UART0_C
+2_T_R)
+  122 00000000 000000AC 
+                       UART0_C2_TI_RI
+                               EQU              (UART0_C2_TIE_MASK :OR: UART0_C
+2_T_RI)
+  123 00000000         ;-------------------------------------------------------
+                       --------
+  124 00000000         ;UART0_C3
+  125 00000000         ;0-->7:R8T9=9th data bit for receiver (not used M=0)
+  126 00000000         ; 10th data bit for transmitter (not used M10=0)
+  127 00000000         ;0-->6:R9T8=9th data bit for transmitter (not used M=0)
+  128 00000000         ; 10th data bit for receiver (not used M10=0)
+  129 00000000         ;0-->5:TXDIR=UART_TX pin direction in single-wire mode
+  130 00000000         ; (no effect LOOPS=0)
+  131 00000000         ;0-->4:TXINV=transmit data inversion (not inverted)
+  132 00000000         ;0-->3:ORIE=overrun IE for OR (disabled)
+  133 00000000         ;0-->2:NEIE=noise error IE for NF (disabled)
+  134 00000000         ;0-->1:FEIE=framing error IE for FE (disabled)
+  135 00000000         ;0-->0:PEIE=parity error IE for PF (disabled)
+  136 00000000 00000000 
+                       UART0_C3_NO_TXINV
+                               EQU              0x00
+  137 00000000         ;-------------------------------------------------------
+                       --------
+  138 00000000         ;UART0_C4
+  139 00000000         ; 0--> 7:MAEN1=match address mode enable 1 (disabled)
+  140 00000000         ; 0--> 6:MAEN2=match address mode enable 2 (disabled)
+  141 00000000         ; 0--> 5:M10=10-bit mode select (not selected)
+  142 00000000         ;01111-->4-0:OSR=over sampling ratio (16)
+  143 00000000         ; = 1 + OSR for 3 <= OSR <= 31
+  144 00000000         ; = 16 for 0 <= OSR <= 2 (invalid values)
+  145 00000000 0000000F 
+                       UART0_C4_OSR_16
+                               EQU              0x0F
+  146 00000000 0000000F 
+                       UART0_C4_NO_MATCH_OSR_16
+
+
+
+ARM Macro Assembler    Page 5 ASSEMBLY LAB12
+
+
+                               EQU              UART0_C4_OSR_16
+  147 00000000         ;-------------------------------------------------------
+                       --------
+  148 00000000         ;UART0_C5
+  149 00000000         ; 0--> 7:TDMAE=transmitter DMA enable (disabled)
+  150 00000000         ; 0--> 6:Reserved; read-only; always 0
+  151 00000000         ; 0--> 5:RDMAE=receiver full DMA enable (disabled)
+  152 00000000         ;000-->4-2:Reserved; read-only; always 0
+  153 00000000         ; 0--> 1:BOTHEDGE=both edge sampling (rising edge only)
+  154 00000000         ; 0--> 0:RESYNCDIS=resynchronization disable (enabled)
+  155 00000000 00000000 
+                       UART0_C5_NO_DMA_SSR_SYNC
+                               EQU              0x00
+  156 00000000         ;-------------------------------------------------------
+                       --------
+  157 00000000         ;UART0_S1
+  158 00000000         ;0-->7:TDRE=transmit data register empty flag; read-only
+                       
+  159 00000000         ;0-->6:TC=transmission complete flag; read-only
+  160 00000000         ;0-->5:RDRF=receive data register full flag; read-only
+  161 00000000         ;1-->4:IDLE=idle line flag; write 1 to clear (clear)
+  162 00000000         ;1-->3:OR=receiver overrun flag; write 1 to clear (clear
+                       )
+  163 00000000         ;1-->2:NF=noise flag; write 1 to clear (clear)
+  164 00000000         ;1-->1:FE=framing error flag; write 1 to clear (clear)
+  165 00000000         ;1-->0:PF=parity error flag; write 1 to clear (clear)
+  170 00000000 0000001F 
+                       UART0_S1_CLEAR_FLAGS
+                               EQU              (UART0_S1_IDLE_MASK :OR:      
+                      UART0_S1_OR_MASK :OR:                            UART0_S
+1_NF_MASK :OR:                            UART0_S1_FE_MASK :OR:              
+              UART0_S1_PF_MASK)
+  171 00000000         ;-------------------------------------------------------
+                       --------
+  172 00000000         ;UART0_S2
+  173 00000000         ;1-->7:LBKDIF=LIN break detect interrupt flag (clear)
+  174 00000000         ; write 1 to clear
+  175 00000000         ;1-->6:RXEDGIF=RxD pin active edge interrupt flag (clear
+                       )
+  176 00000000         ; write 1 to clear
+  177 00000000         ;0-->5:(reserved); read-only; always 0
+  178 00000000         ;0-->4:RXINV=receive data inversion (disabled)
+  179 00000000         ;0-->3:RWUID=receive wake-up idle detect
+  180 00000000         ;0-->2:BRK13=break character generation length (10)
+  181 00000000         ;0-->1:LBKDE=LIN break detect enable (disabled)
+  182 00000000         ;0-->0:RAF=receiver active flag; read-only
+  185 00000000 000000C0 
+                       UART0_S2_NO_RXINV_BRK10_NO_LBKDETECT_CLEAR_FLAGS
+                               EQU              (UART0_S2_LBKDIF_MASK :OR:    
+                              UART0_S2_RXEDGIF_MASK)
+  186 00000000         
+  187 00000000 0003A8F5 
+                       PIT_LDVAL_10ms
+                               EQU              239861
+  188 00000000 00000003 
+                       PIT_TCTRL_CH_IE
+                               EQU              (PIT_TCTRL_TEN_MASK :OR: PIT_TC
+TRL_TIE_MASK)
+  190 00000000 01000100 
+
+
+
+ARM Macro Assembler    Page 6 ASSEMBLY LAB12
+
+
+                       PORT_PCR_SET_PTB_GPIO
+                               EQU              (PORT_PCR_ISF_MASK :OR:       
+                      PORT_PCR_MUX_SELECT_1_MASK)
+  191 00000000 00000001 
+                       PIT_MCR_EN_FRZ
+                               EQU              PIT_MCR_FRZ_MASK
+  192 00000000         
+  193 00000000 00000008 
+                       LED_R_BIT
+                               EQU              8
+  194 00000000 00000009 
+                       LED_G_BIT
+                               EQU              9
+  195 00000000 0000000A 
+                       LED_B_BIT
+                               EQU              10
+  196 00000000 00000100 
+                       LED_R_MASK
+                               EQU              (1 << LED_R_BIT)
+  197 00000000 00000200 
+                       LED_G_MASK
+                               EQU              (1 << LED_G_BIT)
+  198 00000000 00000400 
+                       LED_B_MASK
+                               EQU              (1 << LED_B_BIT)
+  199 00000000 00000700 
+                       LED_RGB_MASK
+                               EQU              (LED_R_MASK :OR: LED_G_MASK :OR
+: LED_B_MASK)
+  200 00000000         
+  201 00000000 0000000A 
+                       NUM_ROUNDS
+                               EQU              10
+  202 00000000 0000000B 
+                       TIME_BASE
+                               EQU              11
+  203 00000000 00000064 
+                       TICKS_PER_SEC
+                               EQU              100
+  204 00000000 00000000 
+                       COLOR_RED
+                               EQU              0
+  205 00000000 00000001 
+                       COLOR_GREEN
+                               EQU              1
+  206 00000000 00000002 
+                       COLOR_BLUE
+                               EQU              2
+  207 00000000 00000003 
+                       COLOR_WHITE
+                               EQU              3
+  208 00000000 00000004 
+                       COLOR_OFF
+                               EQU              4
+  209 00000000         
+  210 00000000         ;*******************************************************
+                       *********
+  211 00000000         ; Program
+  212 00000000         ; Linker requires Reset_Handler
+
+
+
+ARM Macro Assembler    Page 7 ASSEMBLY LAB12
+
+
+  213 00000000                 AREA             MyCode,CODE,READONLY
+  214 00000000                 IMPORT           Startup
+  215 00000000                 EXPORT           Reset_Handler
+  216 00000000                 EXPORT           UART0_ISR
+  217 00000000                 EXPORT           PIT_ISR
+  218 00000000                 EXPORT           __heap_base
+  219 00000000                 EXPORT           __heap_limit
+  220 00000000                 ENTRY
+  221 00000000         
+  222 00000000         Reset_Handler
+                               PROC             {}
+  223 00000000 E7FF            B                main
+  224 00000002                 ENDP
+  225 00000002         
+  226 00000002         main                                 ;>>>>> begin main p
+                                                            rogram code <<<<<
+  227 00000002 B672            CPSID            I
+  228 00000004 F7FF FFFE       BL               Startup
+  229 00000008 F7FF FFFE       BL               Init_UART0_IRQ
+  230 0000000C F7FF FFFE       BL               Init_PIT_IRQ
+  231 00000010 F7FF FFFE       BL               Init_LEDs
+  232 00000014 B662            CPSIE            I
+  233 00000016         
+  234 00000016         Main_Game_Loop
+  235 00000016 F000 F803       BL               Game_Start
+  236 0000001A F000 F80B       BL               Run_Full_Game
+  237 0000001E E7FA            B                Main_Game_Loop ; Loop forever
+  238 00000020         
+  239 00000020         ;-------------------------------------------------------
+                       --------
+  240 00000020         ; Game_Start
+  241 00000020         ;-------------------------------------------------------
+                       --------
+  242 00000020         Game_Start
+  243 00000020 B500            PUSH             {LR}
+  244 00000022 F7FF FFFE       BL               Set_LED_Off ;Ensure LEDs are of
+                                                            f
+  245 00000026 F7FF FFFE       BL               Show_Intro_And_Wait
+  246 0000002A F7FF FFFE       BL               SeedRandom
+  247 0000002E F7FF FFFE       BL               Reset_Game_State ;R4=score and 
+                                                            R5=round=1
+  248 00000032 BD00            POP              {PC}
+  249 00000034         
+  250 00000034         ;-------------------------------------------------------
+                       --------
+  251 00000034         ; Run_Full_Game 
+  252 00000034         ;-------------------------------------------------------
+                       --------
+  253 00000034         Run_Full_Game
+  254 00000034 B500            PUSH             {LR}
+  255 00000036         
+  256 00000036         Round_Loop_Entry
+  257 00000036 2D0A            CMP              R5,#NUM_ROUNDS
+  258 00000038 D863            BHI              Game_Over
+  259 0000003A         
+  260 0000003A 0028            MOVS             R0,R5
+  261 0000003C F7FF FFFE       BL               ComputeTimeLimit
+  262 00000040 0006            MOVS             R6,R0
+  263 00000042         
+
+
+
+ARM Macro Assembler    Page 8 ASSEMBLY LAB12
+
+
+  264 00000042 F7FF FFFE       BL               GetRandom
+  265 00000046 0007            MOVS             R7,R0
+  266 00000048         
+  267 00000048 F7FF FFFE       BL               Set_LED     ;R0 has color code
+  268 0000004C         
+  269 0000004C 4834            LDR              R0,=MSG_ROUND
+  270 0000004E 2100            MOVS             R1,#0
+  271 00000050 F7FF FFFE       BL               PutStringSB
+  272 00000054 0028            MOVS             R0,R5
+  273 00000056 F7FF FFFE       BL               PutNumU
+  274 0000005A 4832            LDR              R0,=MSG_PROMPT
+  275 0000005C 2100            MOVS             R1,#0
+  276 0000005E F7FF FFFE       BL               PutStringSB
+  277 00000062         
+  278 00000062 2000            MOVS             R0,#0       ;begin the stopwatc
+                                                            h
+  279 00000064 4930            LDR              R1,=Count
+  280 00000066 6008            STR              R0,[R1,#0]  ; Count = 0
+  281 00000068 2001            MOVS             R0,#1
+  282 0000006A 4930            LDR              R1,=RunStopWatch
+  283 0000006C 7008            STRB             R0,[R1,#0]  ; RunStopWatch = 1
+  284 0000006E         
+  285 0000006E         Poll_Loop
+  286 0000006E 492E            LDR              R1,=Count
+  287 00000070 6808            LDR              R0,[R1,#0]
+  288 00000072 42B0            CMP              R0,R6
+  289 00000074 D21A            BHS              Handle_Timeout_Round
+  290 00000076         
+  291 00000076 492E            LDR              R1,=RxQRecord
+  292 00000078 F7FF FFFE       BL               QueueEmpty
+  293 0000007C D0F7            BEQ              Poll_Loop
+  294 0000007E         
+  295 0000007E F7FF FFFE       BL               GetChar     ;a key was pressed
+  296 00000082 F7FF FFFE       BL               PutChar
+  297 00000086 B401            PUSH             {R0}
+  298 00000088 203A            MOVS             R0,#':'
+  299 0000008A F7FF FFFE       BL               PutChar
+  300 0000008E BC01            POP              {R0}
+  301 00000090         
+  302 00000090 F7FF FFFE       BL               CheckAnswer
+  303 00000094 D020            BEQ              Handle_Correct_Round
+  304 00000096         
+  305 00000096 4827            LDR              R0,=MSG_WRONG
+  306 00000098 2100            MOVS             R1,#0
+  307 0000009A F7FF FFFE       BL               PutStringSB
+  308 0000009E F7FF FFFE       BL               Print_CRLF
+  309 000000A2 4820            LDR              R0,=MSG_PROMPT
+  310 000000A4 2100            MOVS             R1,#0
+  311 000000A6 F7FF FFFE       BL               PutStringSB
+  312 000000AA E7E0            B                Poll_Loop
+  313 000000AC         
+  314 000000AC         ;-------------------------------------------------------
+                       --------
+  315 000000AC         ; Handle_Timeout_Round: 
+  316 000000AC         ;-------------------------------------------------------
+                       --------
+  317 000000AC         Handle_Timeout_Round
+  318 000000AC         ; Stop Stopwatch
+  319 000000AC 2000            MOVS             R0,#0
+
+
+
+ARM Macro Assembler    Page 9 ASSEMBLY LAB12
+
+
+  320 000000AE 491F            LDR              R1,=RunStopWatch
+  321 000000B0 7008            STRB             R0,[R1,#0]
+  322 000000B2         
+  323 000000B2 2058            MOVS             R0,#'X'
+  324 000000B4 F7FF FFFE       BL               PutChar
+  325 000000B8 203A            MOVS             R0,#':'
+  326 000000BA F7FF FFFE       BL               PutChar
+  327 000000BE 481E            LDR              R0,=MSG_TIMEOUT
+  328 000000C0 2100            MOVS             R1,#0
+  329 000000C2 F7FF FFFE       BL               PutStringSB
+  330 000000C6         
+  331 000000C6 0038            MOVS             R0,R7       ; color code
+  332 000000C8 F7FF FFFE       BL               PrintColorName
+  333 000000CC F7FF FFFE       BL               Print_CRLF
+  334 000000D0         
+  335 000000D0 F7FF FFFE       BL               Set_LED_Off
+  336 000000D4 1C6D            ADDS             R5,R5,#1    ; next round
+  337 000000D6 E7AE            B                Round_Loop_Entry
+  338 000000D8         
+  339 000000D8         ;-------------------------------------------------------
+                       --------
+  340 000000D8         ; Handle_Correct_Round
+  341 000000D8         ;-------------------------------------------------------
+                       --------
+  342 000000D8         Handle_Correct_Round
+  343 000000D8         ; Stop Stopwatch
+  344 000000D8 2000            MOVS             R0,#0
+  345 000000DA 4914            LDR              R1,=RunStopWatch
+  346 000000DC 7008            STRB             R0,[R1,#0]
+  347 000000DE         
+  348 000000DE 4817            LDR              R0,=MSG_CORRECT
+  349 000000E0 2100            MOVS             R1,#0
+  350 000000E2 F7FF FFFE       BL               PutStringSB
+  351 000000E6 0038            MOVS             R0,R7
+  352 000000E8 F7FF FFFE       BL               PrintColorName
+  353 000000EC F7FF FFFE       BL               Print_CRLF
+  354 000000F0         
+  355 000000F0 490D            LDR              R1,=Count
+  356 000000F2 6808            LDR              R0,[R1,#0]
+  357 000000F4 1A30            SUBS             R0,R6,R0
+  358 000000F6 F7FF FFFE       BL               UpdateScore ;R4 += TimeRemainin
+                                                            g * RoundNumber
+  359 000000FA         
+  360 000000FA F7FF FFFE       BL               Set_LED_Off ;the end of round
+  361 000000FE 1C6D            ADDS             R5,R5,#1    ;next round
+  362 00000100 E799            B                Round_Loop_Entry
+  363 00000102         
+  364 00000102         ;-------------------------------------------------------
+                       --------
+  365 00000102         ; Game_Over
+  366 00000102         ;-------------------------------------------------------
+                       --------
+  367 00000102         Game_Over
+  368 00000102 F7FF FFFE       BL               Set_LED_Off
+  369 00000106 480E            LDR              R0,=MSG_SCORE
+  370 00000108 2100            MOVS             R1,#0
+  371 0000010A F7FF FFFE       BL               PutStringSB
+  372 0000010E 0020            MOVS             R0,R4       ;the total score
+  373 00000110 F7FF FFFE       BL               PutNumU
+
+
+
+ARM Macro Assembler    Page 10 ASSEMBLY LAB12
+
+
+  374 00000114 F7FF FFFE       BL               Print_CRLF
+  375 00000118 F7FF FFFE       BL               Print_CRLF
+  376 0000011C BD00            POP              {PC}        ;return to Main_Gam
+                                                            e_Loop
+  377 0000011E         
+  378 0000011E         ; >>>>> end main program code <<<<<
+  379 0000011E         StopLoop
+  380 0000011E E7FE            B                StopLoop
+  381 00000120 00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000         LTORG
+  382 00000158                 ENDP
+  383 00000158         
+  384 00000158         ;>>>>> begin subroutine code <<<<<
+  385 00000158         
+  386 00000158         DIVU    PROC             {}
+  387 00000158 B40C            PUSH             {R2-R3}
+  388 0000015A 2800            CMP              R0,#0
+  389 0000015C D00A            BEQ              Div_zero
+  390 0000015E 2200            MOVS             R2,#0       ; quotient
+  391 00000160         Div_loop
+  392 00000160 4281            CMP              R1,R0
+  393 00000162 D302            BLO              Div_exit
+  394 00000164 1A09            SUBS             R1,R1,R0    ; R1 -= divisor
+  395 00000166 1C52            ADDS             R2,R2,#1    ; quotient++
+  396 00000168 E7FA            B                Div_loop
+  397 0000016A         Div_exit
+  398 0000016A 2300            MOVS             R3,#0
+  399 0000016C 085B            LSRS             R3,R3,#1    ; clear carry
+  400 0000016E 0010            MOVS             R0,R2       ; quotient
+  401 00000170 BC0C            POP              {R2-R3}
+  402 00000172 4770            BX               LR
+  403 00000174         Div_zero
+  404 00000174 BC0C            POP              {R2-R3}
+  405 00000176 4770            BX               LR
+  406 00000178                 ENDP
+  407 00000178         
+  408 00000178         ;*******************************************************
+                       *********
+  409 00000178         ; PutChar 
+  410 00000178         ;*******************************************************
+                       *********
+  411 00000178         PutChar PROC             {}
+  412 00000178 B50F            PUSH             {R0-R3,LR}
+  413 0000017A         PuttingChar
+  414 0000017A B672            CPSID            I           ; disable interrupt
+                                                            s
+  415 0000017C 4964            LDR              R1,=TxQRecord
+
+
+
+ARM Macro Assembler    Page 11 ASSEMBLY LAB12
+
+
+  416 0000017E F7FF FFFE       BL               Enqueue     ; enqueue char to t
+                                                            ransmit queue
+  417 00000182 B662            CPSIE            I           ; enable interrupts
+                                                            
+  418 00000184 D2F9            BCS              PuttingChar
+  419 00000186         
+  420 00000186 4963            LDR              R1,=UART0_BASE
+  421 00000188 78CA            LDRB             R2,[R1,#UART0_C2_OFFSET]
+  422 0000018A 4B63            LDR              R3,=UART0_C2_TIE_MASK
+  423 0000018C 431A            ORRS             R2,R2,R3    ; only set TIE = 1
+  424 0000018E 70CA            STRB             R2,[R1,#UART0_C2_OFFSET]
+  425 00000190         
+  426 00000190 BD0F            POP              {R0-R3,PC}
+  427 00000192                 ENDP
+  428 00000192         
+  429 00000192         ;*******************************************************
+                       *********
+  430 00000192         ; GetChar 
+  431 00000192         ;*******************************************************
+                       *********
+  432 00000192         GetChar PROC             {}
+  433 00000192 B50E            PUSH             {R1-R3,LR}
+  434 00000194         GettingChar
+  435 00000194 B672            CPSID            I
+  436 00000196 4961            LDR              R1,=RxQRecord
+  437 00000198 F7FF FFFE       BL               Dequeue     ; dequeue char from
+                                                             receive queue
+  438 0000019C B662            CPSIE            I
+  439 0000019E D2F9            BCS              GettingChar
+  440 000001A0 BD0E            POP              {R1-R3,PC}
+  441 000001A2                 ENDP
+  442 000001A2         
+  443 000001A2         
+  444 000001A2         ;*******************************************************
+                       *********
+  445 000001A2         ; GetStringSB
+  446 000001A2         ;*******************************************************
+                       *********
+  447 000001A2         GetStringSB
+                               PROC
+  448 000001A2 B53F            PUSH             {R0-R5,LR}
+  449 000001A4 0002            MOVS             R2,R0       ; buffer pointer
+  450 000001A6 000B            MOVS             R3,R1       ; length
+  451 000001A8 2400            MOVS             R4,#0       ; current position
+  452 000001AA 2B00            CMP              R3,#0
+  453 000001AC D000            BEQ              GS_Read
+  454 000001AE 1E5B            SUBS             R3,R3,#1    ; space for NULL
+  455 000001B0         GS_Read
+  456 000001B0 F7FF FFFE       BL               GetChar
+  457 000001B4 280D            CMP              R0,#CR
+  458 000001B6 D019            BEQ              GS_Finish
+  459 000001B8 2808            CMP              R0,#BS
+  460 000001BA D10C            BNE              GS_Check
+  461 000001BC 2C00            CMP              R4,#0
+  462 000001BE D0F7            BEQ              GS_Read
+  463 000001C0 1E64            SUBS             R4,R4,#1
+  464 000001C2 2008            MOVS             R0,#BS
+  465 000001C4 F7FF FFFE       BL               PutChar
+  466 000001C8 2020            MOVS             R0,#' '
+
+
+
+ARM Macro Assembler    Page 12 ASSEMBLY LAB12
+
+
+  467 000001CA F7FF FFFE       BL               PutChar
+  468 000001CE 2008            MOVS             R0,#BS
+  469 000001D0 F7FF FFFE       BL               PutChar
+  470 000001D4 E7EC            B                GS_Read
+  471 000001D6         GS_Check
+  472 000001D6 2820            CMP              R0,#' '
+  473 000001D8 DBEA            BLT              GS_Read
+  474 000001DA 287F            CMP              R0,#DEL
+  475 000001DC D0E8            BEQ              GS_Read
+  476 000001DE 429C            CMP              R4,R3
+  477 000001E0 D2E6            BHS              GS_Read
+  478 000001E2 5510            STRB             R0,[R2,R4]
+  479 000001E4 F7FF FFFE       BL               PutChar
+  480 000001E8 1C64            ADDS             R4,R4,#1
+  481 000001EA E7E1            B                GS_Read
+  482 000001EC         GS_Finish
+  483 000001EC 2900            CMP              R1,#0
+  484 000001EE D001            BEQ              GS_NoNull
+  485 000001F0 2000            MOVS             R0,#0
+  486 000001F2 5510            STRB             R0,[R2,R4]
+  487 000001F4         GS_NoNull
+  488 000001F4 200D            MOVS             R0,#CR
+  489 000001F6 F7FF FFFE       BL               PutChar
+  490 000001FA 200A            MOVS             R0,#LF
+  491 000001FC F7FF FFFE       BL               PutChar
+  492 00000200 BD3F            POP              {R0-R5,PC}
+  493 00000202                 ENDP
+  494 00000202         
+  495 00000202         ;*******************************************************
+                       *********
+  496 00000202         ; PutStringSB 
+  497 00000202         ;*******************************************************
+                       *********
+  498 00000202         PutStringSB
+                               PROC
+  499 00000202 B50F            PUSH             {R0-R3,LR}
+  500 00000204 0002            MOVS             R2,R0       ; string pointer
+  501 00000206 000B            MOVS             R3,R1       ; max length
+  502 00000208 2B00            CMP              R3,#0
+  503 0000020A D100            BNE              PS_HaveLen
+  504 0000020C 23FF            MOVS             R3,#0xFF    ; default large lim
+                                                            it
+  505 0000020E         PS_HaveLen
+  506 0000020E         PS_Loop
+  507 0000020E 2B00            CMP              R3,#0
+  508 00000210 D007            BEQ              PS_Done
+  509 00000212 7810            LDRB             R0,[R2]
+  510 00000214 2800            CMP              R0,#0
+  511 00000216 D004            BEQ              PS_Done
+  512 00000218 F7FF FFFE       BL               PutChar
+  513 0000021C 1C52            ADDS             R2,R2,#1
+  514 0000021E 1E5B            SUBS             R3,R3,#1
+  515 00000220 E7F5            B                PS_Loop
+  516 00000222         PS_Done
+  517 00000222 BD0F            POP              {R0-R3,PC}
+  518 00000224                 ENDP
+  519 00000224         
+  520 00000224         ;*******************************************************
+                       *********
+
+
+
+ARM Macro Assembler    Page 13 ASSEMBLY LAB12
+
+
+  521 00000224         ; PutNumU
+  522 00000224         ;*******************************************************
+                       *********
+  523 00000224         PutNumU PROC
+  524 00000224 B53E            PUSH             {R1-R5,LR}
+  525 00000226 0004            MOVS             R4,R0
+  526 00000228 4B3D            LDR              R3,=Buffer
+  527 0000022A 2500            MOVS             R5,#0       ; digit count
+  528 0000022C 2C00            CMP              R4,#0
+  529 0000022E D103            BNE              Num_Conversion
+  530 00000230 2030            MOVS             R0,#'0'
+  531 00000232 F7FF FFFE       BL               PutChar
+  532 00000236 E00F            B                Num_Done
+  533 00000238         Num_Conversion
+  534 00000238         Digit_Loop
+  535 00000238 200A            MOVS             R0,#10
+  536 0000023A 0021            MOVS             R1,R4
+  537 0000023C F7FF FFFE       BL               DIVU        ; quotient in R0, r
+                                                            emainder in R1
+  538 00000240 0004            MOVS             R4,R0
+  539 00000242 3130            ADDS             R1,R1,#'0'
+  540 00000244 5559            STRB             R1,[R3,R5]
+  541 00000246 1C6D            ADDS             R5,R5,#1
+  542 00000248 2C00            CMP              R4,#0
+  543 0000024A D1F5            BNE              Digit_Loop
+  544 0000024C         Rev_Output
+  545 0000024C 1E6D            SUBS             R5,R5,#1
+  546 0000024E 5D58            LDRB             R0,[R3,R5]
+  547 00000250 F7FF FFFE       BL               PutChar
+  548 00000254 2D00            CMP              R5,#0
+  549 00000256 D1F9            BNE              Rev_Output
+  550 00000258         Num_Done
+  551 00000258 BD3E            POP              {R1-R5,PC}
+  552 0000025A                 ENDP
+  553 0000025A         
+  554 0000025A         PutNumHex
+                               PROC
+  555 0000025A B57E            PUSH             {R1-R6,LR}
+  556 0000025C 0005            MOVS             R5,R0       ; value
+  557 0000025E 2200            MOVS             R2,#0
+  558 00000260 2608            MOVS             R6,#8
+  559 00000262         HexLoop
+  560 00000262 0029            MOVS             R1,R5
+  561 00000264 40D1            LSRS             R1,R1,R2    ; shift
+  562 00000266 230F            MOVS             R3,#0xF
+  563 00000268 4019            ANDS             R1,R1,R3
+  564 0000026A 290A            CMP              R1,#10
+  565 0000026C DA01            BGE              Hex_Letter
+  566 0000026E 3130            ADDS             R1,R1,#48
+  567 00000270 E000            B                Store_Hex
+  568 00000272         Hex_Letter
+  569 00000272 3137            ADDS             R1,R1,#55
+  570 00000274         Store_Hex
+  571 00000274 4B2A            LDR              R3,=Buffer
+  572 00000276 1E74            SUBS             R4,R6,#1
+  573 00000278 5519            STRB             R1,[R3,R4]  ; reversed position
+                                                            
+  574 0000027A 1D12            ADDS             R2,R2,#4
+  575 0000027C 1E76            SUBS             R6,R6,#1
+
+
+
+ARM Macro Assembler    Page 14 ASSEMBLY LAB12
+
+
+  576 0000027E D1F0            BNE              HexLoop
+  577 00000280 2200            MOVS             R2,#0
+  578 00000282         Hex_Output_Loop
+  579 00000282 4B27            LDR              R3,=Buffer
+  580 00000284 5C98            LDRB             R0,[R3,R2]
+  581 00000286 F7FF FFFE       BL               PutChar
+  582 0000028A 1C52            ADDS             R2,R2,#1
+  583 0000028C 2A08            CMP              R2,#8
+  584 0000028E D1F8            BNE              Hex_Output_Loop
+  585 00000290 BD7E            POP              {R1-R6,PC}
+  586 00000292                 ENDP
+  587 00000292         
+  588 00000292         PutNumUB
+                               PROC
+  589 00000292 B506            PUSH             {R1-R2,LR}
+  590 00000294 0001            MOVS             R1,R0
+  591 00000296 22FF            MOVS             R2,#0xFF
+  592 00000298 4010            ANDS             R0,R0,R2
+  593 0000029A F7FF FFFE       BL               PutNumU
+  594 0000029E 0008            MOVS             R0,R1
+  595 000002A0 BD06            POP              {R1-R2,PC}
+  596 000002A2                 ENDP
+  597 000002A2         
+  598 000002A2         ;*******************************************************
+                       *********
+  599 000002A2         ; InitQueue 
+  600 000002A2         ;*******************************************************
+                       *********
+  601 000002A2         InitQueue
+                               PROC
+  602 000002A2 B407            PUSH             {R0-R2}
+  603 000002A4 6088            STR              R0,[R1,#BUF_STRT]
+  604 000002A6 1882            ADDS             R2,R0,R2
+  605 000002A8 60CA            STR              R2,[R1,#BUF_PAST]
+  606 000002AA 6008            STR              R0,[R1,#IN_PTR]
+  607 000002AC 6048            STR              R0,[R1,#OUT_PTR]
+  608 000002AE 740A            STRB             R2,[R1,#BUF_SIZE]
+  609 000002B0 2000            MOVS             R0,#0
+  610 000002B2 7448            STRB             R0,[R1,#NUM_ENQD]
+  611 000002B4 BC07            POP              {R0-R2}
+  612 000002B6 4770            BX               LR
+  613 000002B8                 ENDP
+  614 000002B8         
+  615 000002B8         ;*******************************************************
+                       *********
+  616 000002B8         ; Enqueue 
+  617 000002B8         ;*******************************************************
+                       *********
+  618 000002B8         Enqueue PROC
+  619 000002B8 B43D            PUSH             {R0,R2-R5}
+  620 000002BA 7C4B            LDRB             R3,[R1,#NUM_ENQD]
+  621 000002BC 7C0C            LDRB             R4,[R1,#BUF_SIZE]
+  622 000002BE 42A3            CMP              R3,R4
+  623 000002C0 D00E            BEQ              Enqueue_Full
+  624 000002C2 D80D            BHI              Enqueue_Full
+  625 000002C4         
+  626 000002C4 680A            LDR              R2,[R1,#IN_PTR]
+  627 000002C6 7010            STRB             R0,[R2,#0]
+  628 000002C8 1C5B            ADDS             R3,R3,#1
+
+
+
+ARM Macro Assembler    Page 15 ASSEMBLY LAB12
+
+
+  629 000002CA 744B            STRB             R3,[R1,#NUM_ENQD]
+  630 000002CC         
+  631 000002CC 1C52            ADDS             R2,R2,#1
+  632 000002CE 68CD            LDR              R5,[R1,#BUF_PAST]
+  633 000002D0 42AA            CMP              R2,R5
+  634 000002D2 D100            BNE              NoPointer
+  635 000002D4 688A            LDR              R2,[R1,#BUF_STRT]
+  636 000002D6         NoPointer
+  637 000002D6 600A            STR              R2,[R1,#IN_PTR]
+  638 000002D8         
+  639 000002D8 2500            MOVS             R5,#0
+  640 000002DA 086D            LSRS             R5,R5,#1    ; clear carry
+  641 000002DC BC3D            POP              {R0,R2-R5}
+  642 000002DE 4770            BX               LR
+  643 000002E0         
+  644 000002E0         Enqueue_Full
+  645 000002E0 4280            CMP              R0,R0       ; set carry
+  646 000002E2 BC3D            POP              {R0,R2-R5}
+  647 000002E4 4770            BX               LR
+  648 000002E6                 ENDP
+  649 000002E6         
+  650 000002E6         Dequeue PROC
+  651 000002E6 B43C            PUSH             {R2-R5}
+  652 000002E8 7C4B            LDRB             R3,[R1,#NUM_ENQD]
+  653 000002EA 2B00            CMP              R3,#0
+  654 000002EC D00D            BEQ              Dequeue_Empty
+  655 000002EE         
+  656 000002EE 684A            LDR              R2,[R1,#OUT_PTR]
+  657 000002F0 7810            LDRB             R0,[R2,#0]
+  658 000002F2 1E5B            SUBS             R3,R3,#1
+  659 000002F4 744B            STRB             R3,[R1,#NUM_ENQD]
+  660 000002F6         
+  661 000002F6 1C52            ADDS             R2,R2,#1
+  662 000002F8 68CC            LDR              R4,[R1,#BUF_PAST]
+  663 000002FA 42A2            CMP              R2,R4
+  664 000002FC D100            BNE              NoOutput
+  665 000002FE 688A            LDR              R2,[R1,#BUF_STRT]
+  666 00000300         NoOutput
+  667 00000300 604A            STR              R2,[R1,#OUT_PTR]
+  668 00000302         
+  669 00000302 2400            MOVS             R4,#0
+  670 00000304 0864            LSRS             R4,R4,#1    ; clear carry
+  671 00000306 BC3C            POP              {R2-R5}
+  672 00000308 4770            BX               LR
+  673 0000030A         
+  674 0000030A         Dequeue_Empty
+  675 0000030A 4280            CMP              R0,R0       ; set carry
+  676 0000030C BC3C            POP              {R2-R5}
+  677 0000030E 4770            BX               LR
+  678 00000310                 ENDP
+  679 00000310         
+  680 00000310 00000000 
+              4006A000 
+              00000080 
+              00000000 
+              00000000 
+              00000000 
+              00000000         LTORG
+  681 0000032C         
+
+
+
+ARM Macro Assembler    Page 16 ASSEMBLY LAB12
+
+
+  682 0000032C         
+  683 0000032C         ;*******************************************************
+                       *********
+  684 0000032C         ; PrintCount which pritns unsigned value to R0
+  685 0000032C         ;*******************************************************
+                       *********
+  686 0000032C         PrintCount
+                               PROC
+  687 0000032C B53E            PUSH             {R1-R5,LR}
+  688 0000032E 0004            MOVS             R4, R0      ; R4 = remaining va
+                                                            lue
+  689 00000330 2C00            CMP              R4, #0
+  690 00000332 D103            BNE              PC_NZ
+  691 00000334 2030            MOVS             R0, #'0'
+  692 00000336 F7FF FFFE       BL               PutChar
+  693 0000033A E042            B                PC_Done
+  694 0000033C         PC_NZ
+  695 0000033C 2500            MOVS             R5, #0      ; printedFlag = 0 (
+                                                            no digit yet)
+  696 0000033E 4BBE            LDR              R3, =10000  ; place value
+  697 00000340 2100            MOVS             R1, #0      ; digit for this pl
+                                                            ace
+  698 00000342         PC_10000_LOOP
+  699 00000342 429C            CMP              R4, R3
+  700 00000344 D302            BLO              PC_10000_DONE
+  701 00000346 1AE4            SUBS             R4, R4, R3
+  702 00000348 1C49            ADDS             R1, R1, #1
+  703 0000034A E7FA            B                PC_10000_LOOP
+  704 0000034C         PC_10000_DONE
+  705 0000034C 2900            CMP              R1, #0
+  706 0000034E D004            BEQ              PC_1000     ; still leading zer
+                                                            o, skip printing
+  707 00000350 0008            MOVS             R0, R1
+  708 00000352 3030            ADDS             R0, #'0'
+  709 00000354 F7FF FFFE       BL               PutChar
+  710 00000358 2501            MOVS             R5, #1      ; printedFlag = 1
+  711 0000035A         PC_1000
+  712 0000035A 4BB8            LDR              R3, =1000
+  713 0000035C 2100            MOVS             R1, #0
+  714 0000035E         PC_1000_LOOP
+  715 0000035E 429C            CMP              R4, R3
+  716 00000360 D302            BLO              PC_1000_DONE
+  717 00000362 1AE4            SUBS             R4, R4, R3
+  718 00000364 1C49            ADDS             R1, R1, #1
+  719 00000366 E7FA            B                PC_1000_LOOP
+  720 00000368         PC_1000_DONE
+  721 00000368 2D00            CMP              R5, #0
+  722 0000036A D101            BNE              PC_1000_PRINT
+  723 0000036C 2900            CMP              R1, #0
+  724 0000036E D004            BEQ              PC_100      ; still leading zer
+                                                            o
+  725 00000370         PC_1000_PRINT
+  726 00000370 0008            MOVS             R0, R1
+  727 00000372 3030            ADDS             R0, #'0'
+  728 00000374 F7FF FFFE       BL               PutChar
+  729 00000378 2501            MOVS             R5, #1
+  730 0000037A         PC_100
+  731 0000037A 4BB1            LDR              R3, =100
+  732 0000037C 2100            MOVS             R1, #0
+
+
+
+ARM Macro Assembler    Page 17 ASSEMBLY LAB12
+
+
+  733 0000037E         PC_100_LOOP
+  734 0000037E 429C            CMP              R4, R3
+  735 00000380 D302            BLO              PC_100_DONE
+  736 00000382 1AE4            SUBS             R4, R4, R3
+  737 00000384 1C49            ADDS             R1, R1, #1
+  738 00000386 E7FA            B                PC_100_LOOP
+  739 00000388         PC_100_DONE
+  740 00000388 2D00            CMP              R5, #0
+  741 0000038A D101            BNE              PC_100_PRINT
+  742 0000038C 2900            CMP              R1, #0
+  743 0000038E D004            BEQ              PC_10
+  744 00000390         PC_100_PRINT
+  745 00000390 0008            MOVS             R0, R1
+  746 00000392 3030            ADDS             R0, #'0'
+  747 00000394 F7FF FFFE       BL               PutChar
+  748 00000398 2501            MOVS             R5, #1
+  749 0000039A         PC_10
+  750 0000039A 4BAA            LDR              R3, =10
+  751 0000039C 2100            MOVS             R1, #0
+  752 0000039E         PC_10_LOOP
+  753 0000039E 429C            CMP              R4, R3
+  754 000003A0 D302            BLO              PC_10_DONE
+  755 000003A2 1AE4            SUBS             R4, R4, R3
+  756 000003A4 1C49            ADDS             R1, R1, #1
+  757 000003A6 E7FA            B                PC_10_LOOP
+  758 000003A8         PC_10_DONE
+  759 000003A8 2D00            CMP              R5, #0
+  760 000003AA D101            BNE              PC_10_PRINT
+  761 000003AC 2900            CMP              R1, #0
+  762 000003AE D004            BEQ              PC_1
+  763 000003B0         PC_10_PRINT
+  764 000003B0 0008            MOVS             R0, R1
+  765 000003B2 3030            ADDS             R0, #'0'
+  766 000003B4 F7FF FFFE       BL               PutChar
+  767 000003B8 2501            MOVS             R5, #1
+  768 000003BA         PC_1
+  769 000003BA 0020            MOVS             R0, R4
+  770 000003BC 3030            ADDS             R0, #'0'
+  771 000003BE F7FF FFFE       BL               PutChar
+  772 000003C2         PC_Done
+  773 000003C2 BD3E            POP              {R1-R5,PC}
+  774 000003C4                 ENDP
+  775 000003C4         
+  776 000003C4         ;*******************************************************
+                       *********
+  777 000003C4         ; Init_UART0_IRQ 
+  778 000003C4         ;*******************************************************
+                       *********
+  779 000003C4         Init_UART0_IRQ
+                               PROC             {}
+  780 000003C4 B50F            PUSH             {R0-R3,LR}
+  781 000003C6         
+  782 000003C6 48A0            LDR              R0,=RxQBuffer ;initialize rx qu
+                                                            eue
+  783 000003C8 49A0            LDR              R1,=RxQRecord
+  784 000003CA 2250            MOVS             R2,#80
+  785 000003CC F7FF FFFE       BL               InitQueue
+  786 000003D0         
+  787 000003D0         
+
+
+
+ARM Macro Assembler    Page 18 ASSEMBLY LAB12
+
+
+  788 000003D0 489F            LDR              R0,=TxQBuffer ;tx queue
+  789 000003D2 49A0            LDR              R1,=TxQRecord
+  790 000003D4 2250            MOVS             R2,#80
+  791 000003D6 F7FF FFFE       BL               InitQueue
+  792 000003DA         
+  793 000003DA         ;clks
+  794 000003DA 499F            LDR              R1,=SIM_SCGC4
+  795 000003DC 6808            LDR              R0,[R1,#0]
+  796 000003DE 4A9F            LDR              R2,=SIM_SCGC4_UART0_MASK
+  797 000003E0 4310            ORRS             R0,R0,R2
+  798 000003E2 6008            STR              R0,[R1,#0]
+  799 000003E4         
+  800 000003E4 499E            LDR              R1,=SIM_SCGC5
+  801 000003E6 6808            LDR              R0,[R1,#0]
+  802 000003E8 4A9C            LDR              R2,=SIM_SCGC5_PORTB_MASK
+  803 000003EA 4310            ORRS             R0,R0,R2
+  804 000003EC 6008            STR              R0,[R1,#0]
+  805 000003EE         
+  806 000003EE 499D            LDR              R1,=SIM_SOPT2
+  807 000003F0 6808            LDR              R0,[R1,#0]
+  808 000003F2 4A9D            LDR              R2,=SIM_SOPT2_UART0SRC_MASK
+  809 000003F4 4390            BICS             R0,R0,R2
+  810 000003F6 4A9D            LDR              R2,=SIM_SOPT2_UART0SRC_MCGFLLCL
+K
+  811 000003F8 4310            ORRS             R0,R0,R2
+  812 000003FA 6008            STR              R0,[R1,#0]
+  813 000003FC         
+  814 000003FC         ;Clearing SIM_SOPT5 bits
+  815 000003FC 499C            LDR              R1,=SIM_SOPT5
+  816 000003FE 6808            LDR              R0,[R1,#0]
+  817 00000400 4A9C            LDR              R2,=SIM_SOPT5_UART0_EXTERN_MASK
+_CLEAR
+  818 00000402 4390            BICS             R0,R0,R2
+  819 00000404 6008            STR              R0,[R1,#0]
+  820 00000406         
+  821 00000406 499C            LDR              R1,=PORTB_PCR1
+  822 00000408 489C            LDR              R0,=PORT_PCR_SET_PTB1_UART0_TX
+  823 0000040A 6008            STR              R0,[R1,#0]
+  824 0000040C 499C            LDR              R1,=PORTB_PCR2
+  825 0000040E 489B            LDR              R0,=PORT_PCR_SET_PTB2_UART0_RX
+  826 00000410 6008            STR              R0,[R1,#0]
+  827 00000412         
+  828 00000412         ;configuring the UART0 registers
+  829 00000412 499C            LDR              R1,=UART0_BASE
+  830 00000414 2000            MOVS             R0,#0
+  831 00000416 70C8            STRB             R0,[R1,#UART0_C2_OFFSET]
+  832 00000418         
+  833 00000418 2001            MOVS             R0,#UART0_BDH_9600
+  834 0000041A 7008            STRB             R0,[R1,#UART0_BDH_OFFSET]
+  835 0000041C 2038            MOVS             R0,#UART0_BDL_9600
+  836 0000041E 7048            STRB             R0,[R1,#UART0_BDL_OFFSET]
+  837 00000420 2000            MOVS             R0,#UART0_C1_8N1
+  838 00000422 7088            STRB             R0,[R1,#UART0_C1_OFFSET]
+  839 00000424 2000            MOVS             R0,#UART0_C3_NO_TXINV
+  840 00000426 7188            STRB             R0,[R1,#UART0_C3_OFFSET]
+  841 00000428 200F            MOVS             R0,#UART0_C4_NO_MATCH_OSR_16
+  842 0000042A 7288            STRB             R0,[R1,#UART0_C4_OFFSET]
+  843 0000042C 2000            MOVS             R0,#UART0_C5_NO_DMA_SSR_SYNC
+  844 0000042E 72C8            STRB             R0,[R1,#UART0_C5_OFFSET]
+
+
+
+ARM Macro Assembler    Page 19 ASSEMBLY LAB12
+
+
+  845 00000430         
+  846 00000430 201F            MOVS             R0,#UART0_S1_CLEAR_FLAGS
+  847 00000432 7108            STRB             R0,[R1,#UART0_S1_OFFSET]
+  848 00000434 20C0            MOVS             R0,#UART0_S2_NO_RXINV_BRK10_NO_
+LBKDETECT_CLEAR_FLAGS
+  849 00000436 7148            STRB             R0,[R1,#UART0_S2_OFFSET]
+  850 00000438         
+  851 00000438         ;enable UART0 interrupt in NVIC 
+  852 00000438 4A93            LDR              R2,=NVIC_ISER
+  853 0000043A 2001            MOVS             R0,#1
+  854 0000043C 0300            LSLS             R0,R0,#12
+  855 0000043E 6010            STR              R0,[R2,#0]
+  856 00000440         
+  857 00000440         ;enable UART0 TX/RX with RX interrupt
+  858 00000440 4892            LDR              R0,=UART0_C2_T_RI
+  859 00000442 70C8            STRB             R0,[R1,#UART0_C2_OFFSET]
+  860 00000444         
+  861 00000444 BD0F            POP              {R0-R3,PC}
+  862 00000446                 ENDP
+  863 00000446         
+  864 00000446         ;*******************************************************
+                       *********
+  865 00000446         ; UART0_ISR 
+  866 00000446         ;*******************************************************
+                       *********
+  867 00000446         UART0_ISR
+                               PROC             {}
+  868 00000446 B50E            PUSH             {R1-R3,LR}
+  869 00000448 498E            LDR              R1,=UART0_BASE
+  870 0000044A 78CA            LDRB             R2,[R1,#UART0_C2_OFFSET]
+  871 0000044C 4B90            LDR              R3,=UART0_C2_TIE_MASK
+  872 0000044E 421A            TST              R2,R3
+  873 00000450 D00D            BEQ              CheckRx
+  874 00000452 790A            LDRB             R2,[R1,#UART0_S1_OFFSET]
+  875 00000454 4B8E            LDR              R3,=UART0_S1_TDRE_MASK
+  876 00000456 421A            TST              R2,R3
+  877 00000458 D009            BEQ              CheckRx
+  878 0000045A 497E            LDR              R1,=TxQRecord
+  879 0000045C F7FF FFFE       BL               Dequeue
+  880 00000460 D202            BCS              TxEmpty
+  881 00000462 4988            LDR              R1,=UART0_BASE
+  882 00000464 71C8            STRB             R0,[R1,#UART0_D_OFFSET]
+  883 00000466 E002            B                CheckRx
+  884 00000468         TxEmpty
+  885 00000468 4888            LDR              R0,=UART0_C2_T_RI
+  886 0000046A 4986            LDR              R1,=UART0_BASE
+  887 0000046C 70C8            STRB             R0,[R1,#UART0_C2_OFFSET]
+  888 0000046E         CheckRx
+  889 0000046E 4985            LDR              R1,=UART0_BASE
+  890 00000470 790A            LDRB             R2,[R1,#UART0_S1_OFFSET]
+  891 00000472 4B89            LDR              R3,=UART0_S1_RDRF_MASK
+  892 00000474 421A            TST              R2,R3
+  893 00000476 D003            BEQ              DoneISR
+  894 00000478 79C8            LDRB             R0,[R1,#UART0_D_OFFSET]
+  895 0000047A 4974            LDR              R1,=RxQRecord
+  896 0000047C F7FF FFFE       BL               Enqueue
+  897 00000480         DoneISR
+  898 00000480 BD0E            POP              {R1-R3,PC}
+  899 00000482                 ENDP
+
+
+
+ARM Macro Assembler    Page 20 ASSEMBLY LAB12
+
+
+  900 00000482         
+  901 00000482         ;*******************************************************
+                       *********
+  902 00000482         ; Init_PIT_IRQ 
+  903 00000482         ;*******************************************************
+                       *********
+  904 00000482         Init_PIT_IRQ
+                               PROC
+  905 00000482 B50F            PUSH             {R0-R3,LR}
+  906 00000484         
+  907 00000484 4986            LDR              R1,=SIM_SCGC6 ;enabling PIT clk
+                                                            
+  908 00000486 6808            LDR              R0,[R1,#0]
+  909 00000488 4A86            LDR              R2,=SIM_SCGC6_PIT_MASK
+  910 0000048A 4310            ORRS             R0,R0,R2
+  911 0000048C 6008            STR              R0,[R1,#0]
+  912 0000048E         
+  913 0000048E 4986            LDR              R1,=PIT_MCR
+  914 00000490 2000            MOVS             R0,#0
+  915 00000492 6008            STR              R0,[R1,#0]
+  916 00000494         
+  917 00000494 4985            LDR              R1,=PIT_LDVAL0
+  918 00000496 4886            LDR              R0,=PIT_LDVAL_10ms
+  919 00000498 6008            STR              R0,[R1,#0]
+  920 0000049A         
+  921 0000049A 4986            LDR              R1,=PIT_TFLG0
+  922 0000049C 4886            LDR              R0,=PIT_TFLG_TIF_MASK
+  923 0000049E 6008            STR              R0,[R1,#0]
+  924 000004A0         
+  925 000004A0 4986            LDR              R1,=NVIC_ICPR ;clearing the PIT
+                                                             interrupt in NVIC
+  926 000004A2 4887            LDR              R0,=NVIC_ICPR_PIT_MASK
+  927 000004A4 6008            STR              R0,[R1,#0]
+  928 000004A6         
+  929 000004A6 4987            LDR              R1,=NVIC_IPR5
+  930 000004A8 6808            LDR              R0,[R1,#0]
+  931 000004AA 4A87            LDR              R2,=NVIC_IPR_PIT_MASK
+  932 000004AC 4390            BICS             R0,R0,R2
+  933 000004AE 4A79            LDR              R2,=NVIC_IPR_PIT_PRI_0
+  934 000004B0 4310            ORRS             R0,R0,R2
+  935 000004B2 6008            STR              R0,[R1,#0]
+  936 000004B4         
+  937 000004B4 4974            LDR              R1,=NVIC_ISER ;enabling PIT int
+                                                            errupt in NVIC
+  938 000004B6 4882            LDR              R0,=NVIC_ISER_PIT_MASK
+  939 000004B8 6008            STR              R0,[R1,#0]
+  940 000004BA         
+  941 000004BA 4985            LDR              R1,=PIT_TCTRL0 ;enablign PIT ch
+                                                            annel 0 which is TE
+                                                            N and TIE
+  942 000004BC 4885            LDR              R0,=PIT_TCTRL_CH_IE
+  943 000004BE 6008            STR              R0,[R1,#0]
+  944 000004C0         
+  945 000004C0 BD0F            POP              {R0-R3,PC}
+  946 000004C2                 ENDP
+  947 000004C2         
+  948 000004C2         
+  949 000004C2         ;*******************************************************
+                       *********
+
+
+
+ARM Macro Assembler    Page 21 ASSEMBLY LAB12
+
+
+  950 000004C2         ; PIT_ISR 
+  951 000004C2         ;*******************************************************
+                       *********
+  952 000004C2         PIT_ISR PROC
+  953 000004C2 B507            PUSH             {R0-R2,LR}
+  954 000004C4         
+  955 000004C4 4875            LDR              R0,=RunStopWatch ;if the runsto
+                                                            pwatch isnt 0 then 
+                                                            count++
+  956 000004C6 7801            LDRB             R1,[R0,#0]
+  957 000004C8 2900            CMP              R1,#0
+  958 000004CA D003            BEQ              PIT_Clear
+  959 000004CC         
+  960 000004CC 4882            LDR              R0,=Count
+  961 000004CE 6801            LDR              R1,[R0,#0]
+  962 000004D0 1C49            ADDS             R1,R1,#1
+  963 000004D2 6001            STR              R1,[R0,#0]
+  964 000004D4         
+  965 000004D4         PIT_Clear
+  966 000004D4 4977            LDR              R1,=PIT_TFLG0 
+                                                            ;clearing pit flag
+  967 000004D6 4878            LDR              R0,=PIT_TFLG_TIF_MASK
+  968 000004D8 6008            STR              R0,[R1,#0]
+  969 000004DA         
+  970 000004DA BD07            POP              {R0-R2,PC}
+  971 000004DC                 ENDP
+  972 000004DC         Show_Intro_And_Wait
+                               PROC
+  973 000004DC B503            PUSH             {R0-R1,LR}
+  974 000004DE 487F            LDR              R0,=MSG_INSTR
+  975 000004E0 2100            MOVS             R1,#0
+  976 000004E2 F7FF FFFE       BL               PutStringSB
+  977 000004E6 F7FF FFFE       BL               Print_CRLF
+  978 000004EA 487D            LDR              R0,=MSG_START
+  979 000004EC 2100            MOVS             R1,#0
+  980 000004EE F7FF FFFE       BL               PutStringSB
+  981 000004F2 F7FF FFFE       BL               GetChar     ; wait for any key
+  982 000004F6 F7FF FFFE       BL               Print_CRLF
+  983 000004FA BD03            POP              {R0-R1,PC}
+  984 000004FC                 ENDP
+  985 000004FC         
+  986 000004FC         
+  987 000004FC         Reset_Game_State
+                               PROC
+  988 000004FC         ;R4 = TotalScore, R5 = RoundNumber
+  989 000004FC 2400            MOVS             R4,#0
+  990 000004FE 2501            MOVS             R5,#1
+  991 00000500 4770            BX               LR
+  992 00000502                 ENDP
+  993 00000502         
+  994 00000502         ComputeTimeLimit
+                               PROC
+  995 00000502 B50E            PUSH             {R1-R3,LR}
+  996 00000504 210B            MOVS             R1,#TIME_BASE
+  997 00000506 1A09            SUBS             R1,R1,R0    ;11 - round
+  998 00000508 2200            MOVS             R2,#0
+  999 0000050A 2364            MOVS             R3,#TICKS_PER_SEC ;100 ticks pe
+                                                            r second
+ 1000 0000050C         CT_Outer
+
+
+
+ARM Macro Assembler    Page 22 ASSEMBLY LAB12
+
+
+ 1001 0000050C 2900            CMP              R1,#0
+ 1002 0000050E D002            BEQ              CT_Done
+ 1003 00000510 18D2            ADDS             R2,R2,R3
+ 1004 00000512 1E49            SUBS             R1,R1,#1
+ 1005 00000514 E7FA            B                CT_Outer
+ 1006 00000516         CT_Done
+ 1007 00000516 0010            MOVS             R0,R2
+ 1008 00000518 BD0E            POP              {R1-R3,PC}
+ 1009 0000051A                 ENDP
+ 1010 0000051A         
+ 1011 0000051A         UpdateScore
+                               PROC
+ 1012 0000051A B502            PUSH             {R1,LR}
+ 1013 0000051C 0029            MOVS             R1,R5
+ 1014 0000051E 2900            CMP              R1,#0
+ 1015 00000520 D002            BEQ              US_Done
+ 1016 00000522         US_Loop
+ 1017 00000522 1824            ADDS             R4,R4,R0
+ 1018 00000524 1E49            SUBS             R1,R1,#1
+ 1019 00000526 D1FC            BNE              US_Loop
+ 1020 00000528         US_Done
+ 1021 00000528 BD02            POP              {R1,PC}
+ 1022 0000052A                 ENDP
+ 1023 0000052A         
+ 1024 0000052A         ;*******************************************************
+                       *********
+ 1025 0000052A         ; Init_LEDs
+ 1026 0000052A         ;*******************************************************
+                       *********
+ 1027 0000052A         Init_LEDs
+                               PROC             {}
+ 1028 0000052A B507            PUSH             {R0-R2,LR}
+ 1029 0000052C 496E            LDR              R1,=PORTB_BASE
+ 1030 0000052E 486F            LDR              R0,=PORT_PCR_SET_PTB_GPIO
+ 1031 00000530 6208            STR              R0,[R1,#PORTB_PCR8_OFFSET]
+ 1032 00000532 6248            STR              R0,[R1,#PORTB_PCR9_OFFSET]
+ 1033 00000534 6288            STR              R0,[R1,#PORTB_PCR10_OFFSET]
+ 1034 00000536 496E            LDR              R1,=GPIOB_PDDR
+ 1035 00000538 6808            LDR              R0,[R1,#0]
+ 1036 0000053A 4A6E            LDR              R2,=LED_RGB_MASK
+ 1037 0000053C 4310            ORRS             R0,R0,R2
+ 1038 0000053E 6008            STR              R0,[R1,#0]
+ 1039 00000540 F7FF FFFE       BL               Set_LED_Off ;turning leds off
+ 1040 00000544 BD07            POP              {R0-R2,PC}
+ 1041 00000546                 ENDP
+ 1042 00000546         
+ 1043 00000546         ;*******************************************************
+                       *********
+ 1044 00000546         ; Set_LED
+ 1045 00000546         ;*******************************************************
+                       *********
+ 1046 00000546         Set_LED PROC             {}
+ 1047 00000546 B40E            PUSH             {R1-R3}
+ 1048 00000548 496B            LDR              R1,=GPIOB_PDOR 
+                                                            ;Port Data Output
+ 1049 0000054A 680A            LDR              R2,[R1,#0]
+ 1050 0000054C 4B69            LDR              R3,=LED_RGB_MASK
+ 1051 0000054E 431A            ORRS             R2,R2,R3    ;all off 
+ 1052 00000550 2800            CMP              R0,#COLOR_RED
+
+
+
+ARM Macro Assembler    Page 23 ASSEMBLY LAB12
+
+
+ 1053 00000552 D006            BEQ              Set_R
+ 1054 00000554 2801            CMP              R0,#COLOR_GREEN
+ 1055 00000556 D007            BEQ              Set_G
+ 1056 00000558 2802            CMP              R0,#COLOR_BLUE
+ 1057 0000055A D008            BEQ              Set_B
+ 1058 0000055C 2803            CMP              R0,#COLOR_WHITE
+ 1059 0000055E D009            BEQ              Set_W
+ 1060 00000560 E00A            B                Set_Done    ;anything else is o
+                                                            ff
+ 1061 00000562         Set_R
+ 1062 00000562 4B66            LDR              R3,=LED_R_MASK
+ 1063 00000564 439A            BICS             R2,R2,R3    ;red 
+ 1064 00000566 E007            B                Set_Done
+ 1065 00000568         Set_G
+ 1066 00000568 4B65            LDR              R3,=LED_G_MASK
+ 1067 0000056A 439A            BICS             R2,R2,R3    ; green 
+ 1068 0000056C E004            B                Set_Done
+ 1069 0000056E         Set_B
+ 1070 0000056E 4B3B            LDR              R3,=LED_B_MASK
+ 1071 00000570 439A            BICS             R2,R2,R3    ; blue 
+ 1072 00000572 E001            B                Set_Done
+ 1073 00000574         Set_W
+ 1074 00000574 4B5F            LDR              R3,=LED_RGB_MASK
+ 1075 00000576 439A            BICS             R2,R2,R3    ; white 
+ 1076 00000578         Set_Done
+ 1077 00000578 600A            STR              R2,[R1,#0]
+ 1078 0000057A BC0E            POP              {R1-R3}
+ 1079 0000057C 4770            BX               LR
+ 1080 0000057E                 ENDP
+ 1081 0000057E         
+ 1082 0000057E         ;*******************************************************
+                       *********
+ 1083 0000057E         ; Set_LED_Off
+ 1084 0000057E         ;*******************************************************
+                       *********
+ 1085 0000057E         Set_LED_Off
+                               PROC             {}
+ 1086 0000057E B407            PUSH             {R0-R2}
+ 1087 00000580 495D            LDR              R1,=GPIOB_PDOR
+ 1088 00000582 6808            LDR              R0,[R1,#0]
+ 1089 00000584 4A5B            LDR              R2,=LED_RGB_MASK
+ 1090 00000586 4310            ORRS             R0,R0,R2    ; all bits high
+ 1091 00000588 6008            STR              R0,[R1,#0]
+ 1092 0000058A BC07            POP              {R0-R2}
+ 1093 0000058C 4770            BX               LR
+ 1094 0000058E                 ENDP
+ 1095 0000058E         
+ 1096 0000058E         ;*******************************************************
+                       *********
+ 1097 0000058E         ; QueueEmpty 
+ 1098 0000058E         ;*******************************************************
+                       *********
+ 1099 0000058E         QueueEmpty
+                               PROC             {}
+ 1100 0000058E 7C48            LDRB             R0,[R1,#NUM_ENQD]
+ 1101 00000590 2800            CMP              R0,#0
+ 1102 00000592 4770            BX               LR
+ 1103 00000594                 ENDP
+ 1104 00000594         
+
+
+
+ARM Macro Assembler    Page 24 ASSEMBLY LAB12
+
+
+ 1105 00000594         ;*******************************************************
+                       *********
+ 1106 00000594         ; SeedRandom 
+ 1107 00000594         ;*******************************************************
+                       *********
+ 1108 00000594         SeedRandom
+                               PROC             {}
+ 1109 00000594 B403            PUSH             {R0-R1}
+ 1110 00000596 4950            LDR              R1,=Count   ; current stopwatch
+                                                             value
+ 1111 00000598 6808            LDR              R0,[R1,#0]
+ 1112 0000059A 4952            LDR              R1,=RandomSeed
+ 1113 0000059C 6008            STR              R0,[R1,#0]
+ 1114 0000059E BC03            POP              {R0-R1}
+ 1115 000005A0 4770            BX               LR
+ 1116 000005A2                 ENDP
+ 1117 000005A2         
+ 1118 000005A2         ;*******************************************************
+                       *********
+ 1119 000005A2         ; GetRandom 
+ 1120 000005A2         ;*******************************************************
+                       *********
+ 1121 000005A2         GetRandom
+                               PROC             {}
+ 1122 000005A2 B50E            PUSH             {R1-R3,LR}
+ 1123 000005A4         ;Load seed
+ 1124 000005A4 494F            LDR              R1,=RandomSeed
+ 1125 000005A6 6808            LDR              R0,[R1,#0]
+ 1126 000005A8         ;xor shifting the randomseed with count in it
+ 1127 000005A8 0002            MOVS             R2,R0
+ 1128 000005AA 01D2            LSLS             R2,R2,#7
+ 1129 000005AC 4050            EORS             R0,R0,R2
+ 1130 000005AE 0002            MOVS             R2,R0
+ 1131 000005B0 0A52            LSRS             R2,R2,#9
+ 1132 000005B2 4050            EORS             R0,R0,R2
+ 1133 000005B4 229E            MOVS             R2,#0x9E
+ 1134 000005B6 0212            LSLS             R2,R2,#8    ;R2 = 0x9E00
+ 1135 000005B8 3237            ADDS             R2,R2,#0x37 ;R2 = 0x9E37
+ 1136 000005BA 1880            ADDS             R0,R0,R2
+ 1137 000005BC 6008            STR              R0,[R1,#0]
+ 1138 000005BE 0003            MOVS             R3,R0
+ 1139 000005C0 095B            LSRS             R3,R3,#5
+ 1140 000005C2 4058            EORS             R0,R0,R3
+ 1141 000005C4 2103            MOVS             R1,#3
+ 1142 000005C6 4008            ANDS             R0,R1       ; result is from 0-
+                                                            3
+ 1143 000005C8 BD0E            POP              {R1-R3,PC}
+ 1144 000005CA                 ENDP
+ 1145 000005CA         
+ 1146 000005CA         ;*******************************************************
+                       *********
+ 1147 000005CA         ; CheckAnswer 
+ 1148 000005CA         ;*******************************************************
+                       *********
+ 1149 000005CA         CheckAnswer
+                               PROC             {}
+ 1150 000005CA B482            PUSH             {R1,R7}
+ 1151 000005CC         ; to uppercase
+ 1152 000005CC 2861            CMP              R0,#'a'
+
+
+
+ARM Macro Assembler    Page 25 ASSEMBLY LAB12
+
+
+ 1153 000005CE DB02            BLT              CA_UpperDone
+ 1154 000005D0 287A            CMP              R0,#'z'
+ 1155 000005D2 DC00            BGT              CA_UpperDone
+ 1156 000005D4 3820            SUBS             R0,R0,#32
+ 1157 000005D6         CA_UpperDone
+ 1158 000005D6 21FF            MOVS             R1,#0xFF    ;invalid by default
+                                                            
+ 1159 000005D8 2852            CMP              R0,#'R'
+ 1160 000005DA D006            BEQ              CA_R
+ 1161 000005DC 2847            CMP              R0,#'G'
+ 1162 000005DE D006            BEQ              CA_G
+ 1163 000005E0 2842            CMP              R0,#'B'
+ 1164 000005E2 D006            BEQ              CA_B
+ 1165 000005E4 2857            CMP              R0,#'W'
+ 1166 000005E6 D006            BEQ              CA_W
+ 1167 000005E8 E006            B                CA_Compare
+ 1168 000005EA         CA_R
+ 1169 000005EA 2100            MOVS             R1,#COLOR_RED
+ 1170 000005EC E004            B                CA_Compare
+ 1171 000005EE         CA_G
+ 1172 000005EE 2101            MOVS             R1,#COLOR_GREEN
+ 1173 000005F0 E002            B                CA_Compare
+ 1174 000005F2         CA_B
+ 1175 000005F2 2102            MOVS             R1,#COLOR_BLUE
+ 1176 000005F4 E000            B                CA_Compare
+ 1177 000005F6         CA_W
+ 1178 000005F6 2103            MOVS             R1,#COLOR_WHITE
+ 1179 000005F8         CA_Compare
+ 1180 000005F8 42B9            CMP              R1,R7       ;sets Z if equal
+ 1181 000005FA BC82            POP              {R1,R7}
+ 1182 000005FC 4770            BX               LR
+ 1183 000005FE                 ENDP
+ 1184 000005FE         
+ 1185 000005FE         ;*******************************************************
+                       *********
+ 1186 000005FE         ; PrintColorName 
+ 1187 000005FE         ;*******************************************************
+                       *********
+ 1188 000005FE         PrintColorName
+                               PROC             {}
+ 1189 000005FE B503            PUSH             {R0-R1,LR}
+ 1190 00000600 2800            CMP              R0,#COLOR_RED
+ 1191 00000602 D006            BEQ              PCN_R
+ 1192 00000604 2801            CMP              R0,#COLOR_GREEN
+ 1193 00000606 D006            BEQ              PCN_G
+ 1194 00000608 2802            CMP              R0,#COLOR_BLUE
+ 1195 0000060A D006            BEQ              PCN_B
+ 1196 0000060C 2803            CMP              R0,#COLOR_WHITE
+ 1197 0000060E D006            BEQ              PCN_W
+ 1198 00000610 E009            B                PCN_Done
+ 1199 00000612         PCN_R
+ 1200 00000612 483C            LDR              R0,=COLOR_NAME_R
+ 1201 00000614 E004            B                PCN_Print
+ 1202 00000616         PCN_G
+ 1203 00000616 483C            LDR              R0,=COLOR_NAME_G
+ 1204 00000618 E002            B                PCN_Print
+ 1205 0000061A         PCN_B
+ 1206 0000061A 483C            LDR              R0,=COLOR_NAME_B
+ 1207 0000061C E000            B                PCN_Print
+
+
+
+ARM Macro Assembler    Page 26 ASSEMBLY LAB12
+
+
+ 1208 0000061E         PCN_W
+ 1209 0000061E 483C            LDR              R0,=COLOR_NAME_W
+ 1210 00000620         PCN_Print
+ 1211 00000620 2100            MOVS             R1,#0
+ 1212 00000622 F7FF FFFE       BL               PutStringSB
+ 1213 00000626         PCN_Done
+ 1214 00000626 BD03            POP              {R0-R1,PC}
+ 1215 00000628                 ENDP
+ 1216 00000628         
+ 1217 00000628         ;*******************************************************
+                       *********
+ 1218 00000628         ; Print_CRLF 
+ 1219 00000628         ;*******************************************************
+                       *********
+ 1220 00000628         Print_CRLF
+                               PROC             {}
+ 1221 00000628 B501            PUSH             {R0,LR}
+ 1222 0000062A 200D            MOVS             R0,#CR
+ 1223 0000062C F7FF FFFE       BL               PutChar
+ 1224 00000630 200A            MOVS             R0,#LF
+ 1225 00000632 F7FF FFFE       BL               PutChar
+ 1226 00000636 BD01            POP              {R0,PC}
+ 1227 00000638                 ENDP
+ 1228 00000638         
+ 1229 00000638         ;>>>>> end subroutine code <<<<<
+ 1230 00000638         
+ 1231 00000638         ;*******************************************************
+                       *********
+ 1232 00000638         ;Vector Table Mapped to Address 0 at Reset
+ 1233 00000638 00002710 
+              000003E8 
+              00000064 
+              0000000A 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              40048034 
+              00000400 
+              40048038 
+              40048004 
+              0C000000 
+              04000000 
+              40048010 
+              00010005 
+              4004A004 
+              01000200 
+              4004A008 
+              4006A000 
+              E000E100 
+              0000002C 
+              00000080 
+              00000000 
+              00000020 
+              00000000 
+              4004803C 
+              00800000 
+              40037000 
+              40037100 
+
+
+
+ARM Macro Assembler    Page 27 ASSEMBLY LAB12
+
+
+              0003A8F5 
+              4003710C 
+              00000001 
+              E000E280 
+              00400000 
+              E000E414 
+              00C00000 
+              00000000 
+              40037108 
+              00000003 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              4004A000 
+              01000100 
+              400FF054 
+              00000700 
+              400FF040 
+              00000100 
+              00000200 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000 
+              00000000         AREA             RESET, DATA, READONLY
+ 1234 00000000                 EXPORT           __Vectors
+ 1235 00000000                 EXPORT           __Vectors_End
+ 1236 00000000                 EXPORT           __Vectors_Size
+ 1237 00000000                 IMPORT           __initial_sp
+ 1238 00000000                 IMPORT           Dummy_Handler
+ 1239 00000000                 IMPORT           HardFault_Handler
+ 1240 00000000         
+ 1241 00000000         __Vectors                            ;ARM core vectors
+ 1242 00000000 00000000        DCD              __initial_sp ; 00: end of stack
+                                                            
+ 1243 00000004 00000000        DCD              Reset_Handler 
+                                                            ; 01: reset vector
+ 1244 00000008 00000000        DCD              Dummy_Handler ; 02: NMI
+ 1245 0000000C 00000000        DCD              HardFault_Handler 
+                                                            ; 03: hard fault
+ 1246 00000010 00000000        DCD              Dummy_Handler ; 04
+ 1247 00000014 00000000        DCD              Dummy_Handler ; 05
+ 1248 00000018 00000000        DCD              Dummy_Handler ; 06
+ 1249 0000001C 00000000        DCD              Dummy_Handler ; 07
+ 1250 00000020 00000000        DCD              Dummy_Handler ; 08
+ 1251 00000024 00000000        DCD              Dummy_Handler ; 09
+ 1252 00000028 00000000        DCD              Dummy_Handler ; 10
+ 1253 0000002C 00000000        DCD              Dummy_Handler ; 11: SVCall
+ 1254 00000030 00000000        DCD              Dummy_Handler ; 12
+ 1255 00000034 00000000        DCD              Dummy_Handler ; 13
+ 1256 00000038 00000000        DCD              Dummy_Handler ; 14: PendSV
+ 1257 0000003C 00000000        DCD              Dummy_Handler ; 15: SysTick
+ 1258 00000040 00000000        DCD              Dummy_Handler ; 16: DMA0
+ 1259 00000044 00000000        DCD              Dummy_Handler ; 17: DMA1
+ 1260 00000048 00000000        DCD              Dummy_Handler ; 18: DMA2
+ 1261 0000004C 00000000        DCD              Dummy_Handler ; 19: DMA3
+
+
+
+ARM Macro Assembler    Page 28 ASSEMBLY LAB12
+
+
+ 1262 00000050 00000000        DCD              Dummy_Handler ; 20
+ 1263 00000054 00000000        DCD              Dummy_Handler ; 21: FTFA
+ 1264 00000058 00000000        DCD              Dummy_Handler ; 22: LVD
+ 1265 0000005C 00000000        DCD              Dummy_Handler ; 23: LLWU
+ 1266 00000060 00000000        DCD              Dummy_Handler ; 24: I2C0
+ 1267 00000064 00000000        DCD              Dummy_Handler ; 25
+ 1268 00000068 00000000        DCD              Dummy_Handler ; 26: SPI0
+ 1269 0000006C 00000000        DCD              Dummy_Handler ; 27
+ 1270 00000070 00000000        DCD              UART0_ISR   ; 28: UART0
+ 1271 00000074 00000000        DCD              Dummy_Handler ; 29
+ 1272 00000078 00000000        DCD              Dummy_Handler ; 30
+ 1273 0000007C 00000000        DCD              Dummy_Handler ; 31: ADC0
+ 1274 00000080 00000000        DCD              Dummy_Handler ; 32: CMP0
+ 1275 00000084 00000000        DCD              Dummy_Handler ; 33: TPM0
+ 1276 00000088 00000000        DCD              Dummy_Handler ; 34: TPM1
+ 1277 0000008C 00000000        DCD              Dummy_Handler ; 35
+ 1278 00000090 00000000        DCD              Dummy_Handler ; 36: RTC alarm
+ 1279 00000094 00000000        DCD              Dummy_Handler ; 37: RTC seconds
+                                                            
+ 1280 00000098 00000000        DCD              PIT_ISR     ; 38: PIT
+ 1281 0000009C 00000000        DCD              Dummy_Handler ; 39
+ 1282 000000A0 00000000        DCD              Dummy_Handler ; 40
+ 1283 000000A4 00000000        DCD              Dummy_Handler ; 41: DAC0
+ 1284 000000A8 00000000        DCD              Dummy_Handler ; 42: TSI0
+ 1285 000000AC 00000000        DCD              Dummy_Handler ; 43: MCG
+ 1286 000000B0 00000000        DCD              Dummy_Handler ; 44: LPTMR0
+ 1287 000000B4 00000000        DCD              Dummy_Handler ; 45
+ 1288 000000B8 00000000        DCD              Dummy_Handler ; 46: PORTA
+ 1289 000000BC 00000000        DCD              Dummy_Handler ; 47: PORTB
+ 1290 000000C0         __Vectors_End
+ 1291 000000C0 000000C0 
+                       __Vectors_Size
+                               EQU              __Vectors_End - __Vectors
+ 1292 000000C0                 ALIGN
+ 1293 000000C0         
+ 1294 000000C0         ;*******************************************************
+                       *********
+ 1295 000000C0         ; Constants
+ 1296 000000C0         ;*******************************************************
+                       *********
+ 1297 000000C0                 AREA             MyConst,DATA,READONLY
+ 1298 00000000 54 68 69 
+              73 20 69 
+              73 20 74 
+              68 65 20 
+              41 73 73 
+              65 6D 62 
+              6C 79 20 
+              61 6E 64 
+              20 45 6D 
+              62 65 64 
+              64 65 64 
+              20 50 72 
+              6F 67 72 
+              61 6D 6D 
+              69 6E 67 
+              20 4C 45 
+              44 20 67 
+              61 6D 65 
+
+
+
+ARM Macro Assembler    Page 29 ASSEMBLY LAB12
+
+
+              2C 0D 0A MSG_INSTR
+                               DCB              "This is the Assembly and Embed
+ded Programming LED game,",CR,LF
+ 1299 00000039 41 20 4C 
+              45 44 20 
+              77 69 6C 
+              6C 20 6C 
+              69 67 68 
+              74 20 75 
+              70 20 6F 
+              6E 20 74 
+              68 65 20 
+              62 6F 61 
+              72 64 0D 
+              0A               DCB              "A LED will light up on the boa
+rd",CR,LF
+ 1300 0000005B 54 79 70 
+              65 20 74 
+              68 65 20 
+              66 69 72 
+              73 74 20 
+              6C 65 74 
+              74 65 72 
+              20 6F 66 
+              20 74 68 
+              65 20 63 
+              6F 6C 6F 
+              72 20 70 
+              6C 73 3A 
+              20 72 2C 
+              67 2C 62 
+              2C 77 20 
+              28 72 65 
+              64 20 67 
+              72 65 65 
+              6E 20 62 
+              6C 75 65 
+              20 77 68 
+              69 74 65 
+              29 0D 0A         DCB              "Type the first letter of the c
+olor pls: r,g,b,w (red green blue white)",CR,LF
+ 1301 000000A3 54 68 65 
+              72 65 20 
+              61 72 65 
+              20 31 30 
+              20 72 6F 
+              75 6E 64 
+              73 20 61 
+              6E 64 20 
+              74 68 65 
+              79 20 67 
+              65 74 20 
+              66 61 73 
+              74 65 72 
+              20 65 61 
+              63 68 20 
+              74 69 6D 
+              65 0D 0A         DCB              "There are 10 rounds and they g
+et faster each time",CR,LF
+
+
+
+ARM Macro Assembler    Page 30 ASSEMBLY LAB12
+
+
+ 1302 000000D6 52 65 74 
+              72 69 65 
+              73 20 61 
+              6C 6C 6F 
+              77 65 64 
+              20 64 75 
+              72 69 6E 
+              67 20 74 
+              68 65 20 
+              74 69 6D 
+              65 66 72 
+              61 6D 65 
+              0D 0A 00         DCB              "Retries allowed during the tim
+eframe",CR,LF,0
+ 1303 000000FD 50 72 65 
+              73 73 20 
+              61 20 6B 
+              65 79 20 
+              74 6F 20 
+              73 74 61 
+              72 74 21 
+              21 21 00 MSG_START
+                               DCB              "Press a key to start!!!",0
+ 1304 00000115 52 6F 75 
+              6E 64 20 
+              00       MSG_ROUND
+                               DCB              "Round ",0
+ 1305 0000011C 3E 00   MSG_PROMPT
+                               DCB              ">",0
+ 1306 0000011E 43 6F 72 
+              72 65 63 
+              74 21 20 
+              74 68 65 
+              20 63 6F 
+              6C 6F 72 
+              20 77 61 
+              73 20 00 MSG_CORRECT
+                               DCB              "Correct! the color was ",0
+ 1307 00000136 49 6E 63 
+              6F 72 72 
+              65 63 74 
+              21 00    MSG_WRONG
+                               DCB              "Incorrect!",0
+ 1308 00000141 4F 75 74 
+              20 6F 66 
+              20 74 69 
+              6D 65 21 
+              20 44 3B 
+              2C 20 74 
+              68 65 20 
+              63 6F 6C 
+              6F 72 20 
+              77 61 73 
+              20 00    MSG_TIMEOUT
+                               DCB              "Out of time! D;, the color was
+ ",0
+ 1309 00000161 46 69 6E 
+              61 6C 20 
+              53 63 6F 
+
+
+
+ARM Macro Assembler    Page 31 ASSEMBLY LAB12
+
+
+              72 65 3A 
+              20 00    MSG_SCORE
+                               DCB              "Final Score: ",0
+ 1310 0000016F 72 65 64 
+              00       COLOR_NAME_R
+                               DCB              "red",0
+ 1311 00000173 67 72 65 
+              65 6E 00 COLOR_NAME_G
+                               DCB              "green",0
+ 1312 00000179 62 6C 75 
+              65 00    COLOR_NAME_B
+                               DCB              "blue",0
+ 1313 0000017E 77 68 69 
+              74 65 00 COLOR_NAME_W
+                               DCB              "white",0
+ 1314 00000184                 ALIGN
+ 1315 00000184         
+ 1316 00000184         ;*******************************************************
+                       *********
+ 1317 00000184         ; Variables
+ 1318 00000184                 AREA             MyData,DATA,READWRITE
+ 1319 00000000 00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00       Buffer  SPACE            MAX_STRING
+ 1320 0000004F 00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+
+
+
+ARM Macro Assembler    Page 32 ASSEMBLY LAB12
+
+
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00    RxQBuffer
+                               SPACE            RX_Q_BUF_SZ
+ 1321 0000009F 00              ALIGN
+ 1322 000000A0 00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 RxQRecord
+                               SPACE            Q_REC_SZ
+ 1323 000000B2 00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00    TxQBuffer
+                               SPACE            TX_Q_BUF_SZ
+ 1324 00000102 00 00           ALIGN
+ 1325 00000104 00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+              00 00 00 
+
+
+
+ARM Macro Assembler    Page 33 ASSEMBLY LAB12
+
+
+              00 00 00 TxQRecord
+                               SPACE            Q_REC_SZ
+ 1326 00000116 00      RunStopWatch
+                               SPACE            1
+ 1327 00000117 00              ALIGN
+ 1328 00000118 00 00 00 
+              00       Count   SPACE            4
+ 1329 0000011C 00 00 00 
+              00       TotalScore
+                               SPACE            4
+ 1330 00000120 00 00 00 
+              00       RandomSeed
+                               SPACE            4
+ 1331 00000124                 ALIGN
+ 1332 00000124         
+ 1333 00000124 00000000 
+                       Heap_Size
+                               EQU              0x00000000
+ 1334 00000124                 AREA             HEAP, NOINIT, READWRITE, ALIGN=
+3
+ 1335 00000000         __heap_base
+ 1336 00000000         Heap_Mem
+                               SPACE            Heap_Size
+ 1337 00000000 00000000 
+                       __heap_limit
+                               EQU              Heap_Mem + Heap_Size
+ 1338 00000000                 ALIGN
+ 1339 00000000                 END
+Command Line: --debug --diag_suppress=9931 --cpu=Cortex-M0+ --apcs=interwork --
+depend=.\objects\exercise12.d -o.\objects\exercise12.o -I.\RTE\_Target_1 -IC:\K
+eil_v5\ARM\PACK\Keil\Kinetis_KLxx_DFP\1.14.0\Device\Include -IC:\Keil_v5\ARM\CM
+SIS\Include --predefine="__EVAL SETA 1" --predefine="__UVISION_VERSION SETA 524
+" --predefine="MKL05Z32xxx4 SETA 1" --list=.\listings\exercise12.lst exercise12
+.s
